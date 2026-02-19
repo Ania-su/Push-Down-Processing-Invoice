@@ -11,7 +11,6 @@ import lombok.ToString;
 @ToString
 
 public class InvoiceStatusTotals {
-    private int id;
     private Double totalPaid;
     private Double totalConfirmed;
     private Double totalDraft;

@@ -11,7 +11,6 @@ import lombok.ToString;
 @ToString
 
 public class InvoiceTaxSummary {
-    private int id;
     private int HT;
     private int TVA;
     private int TTC;

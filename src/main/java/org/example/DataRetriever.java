@@ -73,33 +73,29 @@ public class DataRetriever {
 
     public InvoiceStatusTotals computeStatusTotal() {
                 String sql = """
-                select i.status, sum( il.quantity * il.unit_price) as statusTotal
+                select 
+                    sum(case when i.status = 'PAID' then il.quantity * il.unit_price else 0 end) as paidAmount,
+                    sum(case when i.status = 'CONFIRMED' then il.quantity * il.unit_price else 0 end) as confirmedAmount,
+                    sum(case when i.status = 'DRAFT' then il.quantity * il.unit_price else 0 end) as draftAmount
                 from invoice i
-                join invoice_line il on
-                i.id = il.invoice_id
-                          group by i.status;
+                join invoice_line il on i.id = il.invoice_id
         """;
         InvoiceStatusTotals invoiceStatusTotal = new InvoiceStatusTotals();
         try (Connection connection = dbconnection.getConnection();
              PreparedStatement ps = connection.prepareStatement(sql);
              ResultSet rs = ps.executeQuery();
         ) {
-            while (rs.next()) {
-                if(rs.getString("status").equals("CONFIRMED")){
-                    invoiceStatusTotal.setTotalConfirmed(rs.getDouble("statusTotal"));
-                }
-                if(rs.getString("status").equals("PAID")){
-                    invoiceStatusTotal.setTotalPaid(rs.getDouble("statusTotal"));
-                }
-                else if(rs.getString("status").equals("DRAFT")){
-                    invoiceStatusTotal.setTotalDraft(rs.getDouble("statusTotal"));
-                }
+            if (rs.next()) {
+                invoiceStatusTotal.setTotalPaid(rs.getDouble("paidAmount"));
+                invoiceStatusTotal.setTotalConfirmed(rs.getDouble("confirmedAmount"));
+                invoiceStatusTotal.setTotalDraft(rs.getDouble("draftAmount"));
+                return invoiceStatusTotal;
             }
+            throw new RuntimeException("error");
 
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
-        return invoiceStatusTotal;
     }
 
     public Double computeWeightedTurnover() {
@@ -134,14 +130,14 @@ public class DataRetriever {
     public List<InvoiceTaxSummary> findInvoiceTaxSummaries() {
         List<InvoiceTaxSummary> invoiceTaxSummaries = new ArrayList<>();
         String sql = """
-                select i.id, i.customer_name,
+                select i.customer_name,
                        sum( il.quantity * il.unit_price) as total_HT,
                        sum( ((il.quantity*il.unit_price) * tc.rate) / 100) as TVA,
                        sum( ( il.quantity * il.unit_price) + ( ((il.quantity*il.unit_price) * tc.rate) / 100) ) as TTC
                 from invoice_line il
                 join invoice i on il.invoice_id = i.id
                 join tax_config tc on 1 = 1
-                group by i.id, i.customer_name;
+                group by i.customer_name;
                 """;
 
         try( Connection connection = dbconnection.getConnection();
@@ -150,7 +146,6 @@ public class DataRetriever {
             ResultSet rs = ps.executeQuery();
             while (rs.next()) {
                 InvoiceTaxSummary ivt = new InvoiceTaxSummary();
-                ivt.setId(rs.getInt("id"));
                 ivt.setHT(rs.getInt("total_HT"));
                 ivt.setTVA(rs.getInt("TVA"));
                 ivt.setTTC(rs.getInt("TTC"));
